@@ -24,6 +24,16 @@ async function withComfy(handler, body) {
   const server = createServer((req, res) => {
     requests.push({ method: req.method, url: req.url })
     const parsed = new URL(req.url, 'http://127.0.0.1')
+    // Refuse keep-alive so `fetch` never pools a socket to this stub.
+    //
+    // undici keeps a per-origin connection pool for the whole process. Each case
+    // here closes its stub, and a later case can be handed the same
+    // `127.0.0.1:<port>`; the pooled socket from the closed stub then still looks
+    // usable, the request is written into a dead connection, and the retry lands
+    // with ECONNRESET — a failure invented by the harness, not caused by the code
+    // under test. Forcing `Connection: close` keeps every request on a fresh
+    // socket, which removes the reuse hazard entirely.
+    res.setHeader('Connection', 'close')
     handler(parsed, req, res)
   })
 /**

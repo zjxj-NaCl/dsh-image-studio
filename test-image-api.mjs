@@ -54,6 +54,14 @@ const REFERENCE = { data: new Uint8Array(PNG), mediaType: 'image/png' }
 async function withServer(handler, body) {
   const requests = []
   const server = http.createServer((req, res) => {
+    // Refuse keep-alive so `fetch` never pools a socket to this stub.
+    //
+    // undici keeps a per-origin connection pool for the whole process. Each case
+    // here closes its stub, and a later case can be handed the same
+    // `127.0.0.1:<port>`; the pooled socket from the closed stub then still looks
+    // usable, the request goes into a dead connection, and the call fails with
+    // ECONNRESET — a failure invented by the harness. See test-comfy.mjs.
+    res.setHeader('Connection', 'close')
     const chunks = []
     req.on('data', (chunk) => chunks.push(chunk))
     req.on('end', () => {

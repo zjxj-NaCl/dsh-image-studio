@@ -2,6 +2,37 @@
 
 写法参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.11.11] - 2026-11-29
+
+上一版把面板路由前缀挪到 `/plugins/dsh-image-studio` 之后，我做了本机复测，顺带把一个只在
+「运气到了才出现」的测试缺陷钉死。产品代码一行没改，改的是两个测试夹具。
+
+起因是 `test-comfy.mjs` 大约每几十次会红一次，报「无法连接 ComfyUI」——而同一台机器上根本没有
+ComfyUI 参与。之前跑「300 轮全绿」「120 轮全绿」都以为它消失了，其实没有：那些轮次的 OS 没有把端口
+复用给下一个用例，触发条件压根没出现，绿只是没测到。这次改成**固定端口强制复用**来复现，200 轮里
+100 轮失败，拿到 `ECONNRESET`，机制才清楚：undici 的连接池按 origin 记账，上一个用例的 stub 关掉后，
+它握着的空闲 keep-alive socket 仍在池里；下一个用例若拿到**同一个** `127.0.0.1:<port>`，请求就写进
+了那条死连接。
+
+顺带确认了这不是产品缺陷：模拟「ComfyUI 重启后立刻请求」200 轮，零失败——因为它重连时会新建连接，
+只有池里那条已知死掉的旧 socket 才会被误用。所以修的是夹具，不是 `src/comfy.js`。
+
+### 修复
+
+- **测试夹具会把死 socket 留给下一个用例**：`test-comfy.mjs` 与 `test-image-api.mjs` 的 stub 现在统一
+  回 `Connection: close`，每个请求都走新连接，连接池无从复用。这两个脚本都是「一个用例起一个服务器、
+  用完就关」，正是最容易撞上端口复用的形状。
+- **拿固定端口把偶发变成必然**：把 stub 钉在一个固定端口上，让每个用例都复用同一 origin，`test-comfy.mjs`
+  200 轮失败 100 轮；换成 `Connection: close` 后同样条件下 200 轮零失败。修复前后都在同一台机器上跑，
+  唯一的变量就是那行响应头。
+
+### 变更
+
+- 用例数与断言数都不变（合计仍是 239 项，`test-comfy.mjs` 25 项、`test-image-api.mjs` 23 项），
+  stub 行为变了但用例断言没有放宽。
+- 修好的 `test-comfy.mjs` 连跑 400 轮零失败，`test-image-api.mjs` 与其余八个脚本全部通过；
+  `node build.mjs --check` 仍是 `Build outputs match source.`，构建戳仍为 `a2dc05720dec`。
+
 ## [0.11.10] - 2026-11-29
 
 面板的同源路由前缀从 `/image-studio` 改成 `/plugins/dsh-image-studio`。这不是功能变更：前缀只是浏览器半调宿主半的内部地址，两者一起改就完事。改的理由是这条前缀在 DSH 里是个明显的异类 —— 插件静态资源由 `dsh-client-modules` 统一挂在 `/plugins/<插件名>/` 下，面板把自己的 API 也放到同一棵子树里，看网络面板时一眼就知道每个请求属于哪个插件，也不会和将来某个同样叫 `/image-studio` 的插件撞车。

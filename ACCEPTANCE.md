@@ -4,10 +4,11 @@
 什么、以及截至本文档写就时是「已通过」还是「未覆盖」，另标注证据来自真机、stub 还是单元测试。
 它不重复 README 的功能介绍，只记录「凭什么说这套架构现在是对的」。
 
-- 适用版本：**0.11.10**（`package.json` 与 `CHANGELOG.md` 一致，测试脚本会强制这一点）
+- 适用版本：**0.11.11**（`package.json` 与 `CHANGELOG.md` 一致，测试脚本会强制这一点）
 - 上一验收基线：`v0.11.6`（提交 `ce3e700`，`dsh-image-studio-0.11.6.tgz`，35 个文件）；本文档记录的 ComfyUI 真机证据就是那一版，构建戳 `266b27c0476e`
 - 上一验收基线：`v0.11.9`（提交 `0079af8`，`dsh-image-studio-0.11.9.tgz`，36 个文件，构建戳 `e76bebf174ed`）
-- 本版（`v0.11.10`）只改了面板同源路由的前缀：`/image-studio` → `/plugins/dsh-image-studio`，视图层（`src/client.js`）、模型层（`src/studio-model.js`）、宿主半（`src/index.js`、`src/conversation-host.js`）与测试里的字面量一起改。构建戳是 `a2dc05720dec`；发布集合仍是 36 个文件（`v0.11.7` 起含本文件）
+- 上一验收基线：`v0.11.10`（提交 `694c44e`，`dsh-image-studio-0.11.10.tgz`，36 个文件，构建戳 `a2dc05720dec`）；那一版只改了面板同源路由的前缀：`/image-studio` → `/plugins/dsh-image-studio`，视图层（`src/client.js`）、模型层（`src/studio-model.js`）、宿主半（`src/index.js`、`src/conversation-host.js`）与测试里的字面量一起改
+- 本版（`v0.11.11`）只动测试夹具：`test-comfy.mjs` 与 `test-image-api.mjs` 的 stub 现在回 `Connection: close`，不再让 undici 的连接池把上一个用例的死 socket 留给下一个用例。产品代码一行未改，构建戳仍是 `a2dc05720dec`，发布集合仍是 36 个文件，测试合计仍是 239 项
 - 验收对象：宿主半（路由 / 配置 / 凭据 / 画廊 / 编排 / 对话工具）、浏览器半（面板、工作台、画廊、预览框、模型配置）、本机 ComfyUI 直连链路
 - 判定记号：✅ 通过 / ⬜ 未覆盖；括号里的「真机」「stub」「单元」「集成」标的是证据来源，强度不同
 
@@ -111,7 +112,7 @@ npm test                 # 期望：全部脚本通过，合计 239 项
 | --- | --- | --- | --- | --- |
 | A1 | 构建产物与源码同步 | `node build.mjs --check` | 输出 `Build outputs match source.`，退出码 0 | ✅ 通过 |
 | A2 | 部署集合完整 | 跑部署脚本 | `Updated 36 exact plugin artifacts`，且关键文件逐个比对 SHA256 全 MATCH（0.11.6 那次 10 项，0.11.7 起含 `ACCEPTANCE.md`） | ✅ 通过 |
-| A3 | 安装目录版本正确 | 读安装目录的 `package.json` | 版本与仓库一致（当前 0.11.10） | ✅ 通过 |
+| A3 | 安装目录版本正确 | 读安装目录的 `package.json` | 版本与仓库一致（当前 0.11.11） | ✅ 通过 |
 | A4 | 宿主半装载 | 重启 DSH 后打开面板 | 面板可开，`/plugins/dsh-image-studio/status` 返回 200 且 `ready` 符合预期 | ✅ 通过（多轮重启） |
 | A5 | 浏览器半注册 | `test-client.mjs` + 打开面板 | 注册四个槽位，并渲染出「生成方式」开关、预览框、数量控件、「读取模型」「读取工作流」入口 | ✅ 通过 |
 | A6 | 「图像服务」与「模型」并排 | `test-client.mjs` 断言 + 目测 | 两者在同一行（原生 dsh-image-gen 的排布），不再上下堆叠 | ✅ 通过 |
