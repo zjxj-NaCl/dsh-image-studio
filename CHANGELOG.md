@@ -2,6 +2,24 @@
 
 写法参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.11.10] - 2026-11-29
+
+面板的同源路由前缀从 `/image-studio` 改成 `/plugins/dsh-image-studio`。这不是功能变更：前缀只是浏览器半调宿主半的内部地址，两者一起改就完事。改的理由是这条前缀在 DSH 里是个明显的异类 —— 插件静态资源由 `dsh-client-modules` 统一挂在 `/plugins/<插件名>/` 下，面板把自己的 API 也放到同一棵子树里，看网络面板时一眼就知道每个请求属于哪个插件，也不会和将来某个同样叫 `/image-studio` 的插件撞车。
+
+在同一台机器上跑真实的 DSH 0.2.0-rc.2 验证过：新前缀的 `/status`、`/gallery`、`/config` 都返回 200，未知子路径仍是 404，旧前缀 `/image-studio/status` 返回 404（说明只是换了地址，没有留下两套）。`/comfy/workflows` 返回 502 是预期的 —— 这台机器上没起 ComfyUI，502 正是「连不上本机 ComfyUI」那条错误。
+
+### 修复
+
+- **面板路由前缀与 DSH 的插件路由惯例不一致**：`src/index.js` 的 `PANEL_ROUTE` 与 `CONVERSATION_ROUTE`、`src/conversation-host.js` 的对话路由、`src/client.js` 与 `src/studio-model.js` 的请求前缀，全部从 `/image-studio` 改为 `/plugins/dsh-image-studio`。两半在同一版里一起改，浏览器半不访问任何写死的旧地址。
+- **画廊图片 URL 跟着走**：`imageUrl()` 生成的同源地址、宿主半回给面板的三处 `/image?name=` 链接，也换成新前缀。图片本身按裸文件名回传的限制不变，穿越名仍是一律 400。
+- **旧前缀不再注册**：宿主半只注册新前缀，`/image-studio/*` 现在落到 404，不会出现「新旧两套都能用」的中间态。
+
+### 变更
+
+- 测试里的路由字面量同步更新（`test-bridge-route.mjs` 22 处、`test-tool.mjs` 2 处、`test-studio-model.mjs` 3 处），断言内容不变。`test-package.mjs` 18 → **19 项**：新增「两半对面板前缀的说法一致」，直接比对 `src/index.js`、`src/studio-model.js`、`src/client.js` 里的三个字面量与构建产物，因为浏览器半打进独立 bundle、没法 import 宿主半的常量，这条漂移在运行时只表现为全站 404。测试合计 238 → **239 项**（`test-comfy.mjs` 仍 25 项）。
+- 文档同步：两份 README 的路由小节与「同源路由」表述、`ACCEPTANCE.md` 的链路图与路由表、`INSTALL.md`、`SECURITY.md`、`cordis.patch.yml` 的注释、`.github/ISSUE_TEMPLATE/bug_report.md` 里的举例，一律改用新前缀。
+- 顺带确认了一件事：`test-package.mjs` 只从 `package.json` 读版本号，所以升版只需改这一个文件加 `CHANGELOG.md`，其余文档由测试反查是否写错。
+
 ## [0.11.9] - 2026-10-23
 
 0.11.8 的发布流水线在 GitHub Actions 上红了。红的原因不是那三个修复有问题，而是工作流列表的排序依赖 `localeCompare`：它按 ICU 的默认 locale 比较，本机（中文 Windows）把 `测试_API` 排在 `anime style SDXL` 前面，CI 那台英文 Linux runner 反过来排。同一份输入在两种平台上会得到两种顺序，那条断言只可能在其中一边通过。排序改成与平台无关的比较器，顺序在哪儿都一样。

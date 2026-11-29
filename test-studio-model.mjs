@@ -71,12 +71,12 @@ test('a credential reference name is an environment-variable shape', () => {
 })
 
 test('an image URL is same-origin, escaped, and refuses traversal', () => {
-  assert.equal(imageUrl('img-1.png'), '/image-studio/image?name=img-1.png')
-  assert.equal(imageUrl('a b.png'), '/image-studio/image?name=a%20b.png')
+  assert.equal(imageUrl('img-1.png'), '/plugins/dsh-image-studio/image?name=img-1.png')
+  assert.equal(imageUrl('a b.png'), '/plugins/dsh-image-studio/image?name=a%20b.png')
   for (const bad of ['../secret.png', 'a/b.png', 'C:\\gallery\\img-1.png', 'a:b.png', '', null, undefined]) {
     assert.equal(imageUrl(bad), '', 'accepted ' + JSON.stringify(bad))
   }
-  assert.equal(referenceFromName('img-1.png', 'image/png')?.url, '/image-studio/image?name=img-1.png')
+  assert.equal(referenceFromName('img-1.png', 'image/png')?.url, '/plugins/dsh-image-studio/image?name=img-1.png')
   assert.equal(referenceFromName('../x.png'), null)
 })
 

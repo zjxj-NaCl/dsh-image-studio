@@ -57,11 +57,19 @@ export function isCredentialRefName(value) {
   return typeof value === 'string' && REF_PATTERN.test(value)
 }
 
+/**
+ * The same-origin prefix the host half registers for panel data.
+ *
+ * Kept in sync with `PANEL_ROUTE` in `src/index.js` by the test suite, because
+ * this module is bundled into the browser half and cannot import it.
+ */
+export const PANEL_ROUTE = '/plugins/dsh-image-studio'
+
 /** The same-origin URL for one stored image. Empty when the name is unusable. */
 export function imageUrl(name) {
   const value = String(name ?? '')
   if (value === '' || /[\\/:\x00]/.test(value) || value.includes('..')) return ''
-  return '/image-studio/image?name=' + encodeURIComponent(value)
+  return PANEL_ROUTE + '/image?name=' + encodeURIComponent(value)
 }
 
 /** The browser-side half of a stored image's URL. */

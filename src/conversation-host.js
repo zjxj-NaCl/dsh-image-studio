@@ -1,5 +1,5 @@
 import { createAgentConversation } from "./bridge.js";
-const CONVERSATION_ROUTE = "/dsh-image-studio/conversation";
+const CONVERSATION_ROUTE = "/plugins/dsh-image-studio/conversation";
 const MOUNT_WAIT_MS = 1000;
 const conversationServices = ["agents", "agentDefaultModel"];
 export function applyConversation(ctx, { readBody, sendJson }) {

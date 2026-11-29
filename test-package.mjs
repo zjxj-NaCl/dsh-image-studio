@@ -276,6 +276,28 @@ test('no published file still asks the reader to fill in an address', () => {
   assert.deepEqual(offenders, [], 'unreplaced placeholders found:\n' + offenders.join('\n'))
 })
 
+test('the two halves agree on the panel route prefix', () => {
+  // The host half registers the prefix; the browser half is bundled separately
+  // and cannot import it, so it carries its own copy. Nothing at runtime would
+  // notice the two drifting apart -- every request would simply 404 -- so the
+  // pair is pinned here instead.
+  const literal = (file, pattern) => {
+    const found = read(file).match(pattern)
+    assert.ok(found, file + ' no longer declares the panel route as a plain string literal')
+    return found[1]
+  }
+  const hostRoute = literal('src/index.js', /export const PANEL_ROUTE = '([^']+)'/)
+  const modelRoute = literal('src/studio-model.js', /export const PANEL_ROUTE = '([^']+)'/)
+  const clientRoute = literal('src/client.js', /const PANEL = '([^']+)'/)
+  assert.equal(modelRoute, hostRoute, 'src/studio-model.js disagrees with src/index.js on PANEL_ROUTE')
+  assert.equal(clientRoute, hostRoute, 'src/client.js disagrees with src/index.js on PANEL_ROUTE')
+  // The ecosystem reserves /plugins/ for plugin bundles, so a panel API that
+  // lives there is what makes a network tab readable; anything else is the
+  // drift this test exists to catch.
+  assert.ok(hostRoute.startsWith('/plugins/'), 'the panel route left the /plugins/ namespace: ' + hostRoute)
+  assert.ok(read('lib/client.js').includes("const PANEL = '" + hostRoute + "'"), 'the built browser half does not carry the current prefix')
+})
+
 test('the licence file is the licence the manifest declares', () => {
   const licence = read('LICENSE')
   assert.match(licence, /MIT License/)

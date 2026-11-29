@@ -17,7 +17,7 @@
 - **模型目录自己读**：打开面板时自动读一次所选服务的模型列表，读到就变下拉，读不到就保留手填框。
 - **批量与画廊**：一次最多 4 张、逐张串行；结果落盘入库，可全屏查看，也能「继续编辑」反复迭代。
 - **对话里也能画**：把本机 ComfyUI 注册成对话工具 `comfyui_generate`，在对话里给的提示词能直接出图。
-- **没有第三方运行时依赖**：宿主按各家 HTTP 契约直接请求，浏览器只访问同源路由 `/image-studio`，因此不涉及 CORS，也不需要编译原生模块。
+- **没有第三方运行时依赖**：宿主按各家 HTTP 契约直接请求，浏览器只访问同源路由 `/plugins/dsh-image-studio`，因此不涉及 CORS，也不需要编译原生模块。
 
 装：[INSTALL.md](INSTALL.md)（桌面版图形界面 / `dsh plugin` 命令行 / 离线 tarball 三条路线）。许可：MIT。
 
@@ -28,7 +28,7 @@ DSH 插件包，在 DeepSeek Harness Web GUI 侧栏提供两个入口：
 - **生图画廊**（`image-studio-gallery`，order 50）：列出本面板生成过的全部图片，可全屏查看、删除。
 - **生图工作台**（`image-studio-workbench`，order 49）：在「文生图 / 图生图 / ComfyUI 工作流」之间切换，填写提示词（图生图再配参考图）生成或编辑图片；内置「模型配置」页签与 LLM 配置/生图助手。
 
-宿主半在 `webServer` 上注册同源前缀路由 `/image-studio`，**由宿主解析密钥、直接按服务方 HTTP 契约请求、并把结果写入本地画廊**。前两种模式不经过项目 Agent；「ComfyUI 工作流」模式也不经过——宿主直接对本机 ComfyUI 发 HTTP：从它自己保存工作流的目录读列表，向它排队提示词，再把它产出的图片复制进面板画廊。浏览器既不接触图像服务密钥，也不接触 Agent 密钥，因此不涉及 CORS。
+宿主半在 `webServer` 上注册同源前缀路由 `/plugins/dsh-image-studio`，**由宿主解析密钥、直接按服务方 HTTP 契约请求、并把结果写入本地画廊**。前两种模式不经过项目 Agent；「ComfyUI 工作流」模式也不经过——宿主直接对本机 ComfyUI 发 HTTP：从它自己保存工作流的目录读列表，向它排队提示词，再把它产出的图片复制进面板画廊。浏览器既不接触图像服务密钥，也不接触 Agent 密钥，因此不涉及 CORS。
 
 > 截图还没放进来。想贡献的话把 PNG 放进仓库的 `docs/` 目录再在这里引用；**上传前先确认图里没有服务地址、模型名、密钥引用名之类的私人信息**——「模型配置」页签里就有前两样。
 
@@ -36,7 +36,7 @@ DSH 插件包，在 DeepSeek Harness Web GUI 侧栏提供两个入口：
 
 前置条件、三条安装路线（桌面版图形界面 / `dsh plugin` 命令行 / 源码构建）、装后配置、环境变量、卸载升级与排错表都在 [INSTALL.md](INSTALL.md)。最短路径三步：
 
-1. **拿到安装包**：`npm pack` 生成 `dsh-image-studio-0.11.9.tgz`；也可以让插件管理器直接读 Git 地址 `https://github.com/zjxj-NaCl/dsh-image-studio.git`，或指向你克隆下来的目录。
+1. **拿到安装包**：`npm pack` 生成 `dsh-image-studio-0.11.10.tgz`；也可以让插件管理器直接读 Git 地址 `https://github.com/zjxj-NaCl/dsh-image-studio.git`，或指向你克隆下来的目录。
 2. **装**：在 DSH 的插件管理界面里选这个压缩包（或填上面的 Git 地址 / 本地路径），装完**重启 DSH**——宿主半只在启动时注册路由，只刷新前端不生效。
 3. **配**：在面板的「模型配置」里填服务地址、模型名与密钥。安装不等于配置；密钥经 DSH 凭据服务保存，**不写进**本插件的 `config.json`。数据落在 `<DSH_HOME>/cache/dsh-image-studio/`（未设置 `DSH_HOME` 时即 `~/.dsh/cache/dsh-image-studio/`）。
 
@@ -129,7 +129,7 @@ ComfyUI 的 `/prompt` 只接受 **API 格式**（`{nodeId: {class_type, inputs}}
 
 ## 宿主路由
 
-前缀 `/image-studio`，全部同源：
+前缀 `/plugins/dsh-image-studio`，全部同源：
 
 | 路径 | 方法 | 处理 |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ npm test
 | `test-comfy.mjs` | ComfyUI 直连的线格式：子目录工作流要整条路径编码（404 时回退分段编码）、裸文件名与子目录路径都先补 `workflows/` 再取、`widgets_values` 里 seed 后的控制框不串位（含未声明的情况）、自定义 socket 不被当成控件、排队编号由服务端生成、拒绝原因不含 `[object Object]`、工作流列表过滤掉 `metadata.json`、`.before-*` 备份与「运行记录 / 验证记录 / …位置」这类笔记（按名字结尾判定，`C01_手部检查_裁切与蒙版` 这种真工作流不被误伤）、同名工作流用所在子目录作前缀区分、带 UTF-8 BOM 的工作流文件照常解析、列表顺序不随运行平台变化（按码位比较，连续数字按值比较）；以及多段式工作流的提示词落点（基准段而非 0.14 收尾段、Detailer 段不被改写、正向与负向不串侧、两个空 latent 段取 denoise 大者、无采样器时按序回落、每个 seed 都重掷） |
 | `test-host.mjs` | 全部宿主路由（含 `/models`、`/comfy/workflows`）、穿越名、同源守卫、请求体上限、`mode` 分流（generations vs edits、缺参考图 400、无 `mode` 回落）、批量生成的成功/夹紧/部分失败/全失败，以及 ComfyUI 直连链路（stub ComfyUI：userdata 列表与 legacy 回退、上传参考图 → `/prompt` → `/history` → `/view` → 把产物复制进画廊、HTTP 200 拒绝 bodies、执行报错原文回传、无图结果、本地校验不打 ComfyUI） |
 | `test-bridge.mjs` / `test-bridge-route.mjs` | 旧对话半的留存回归 |
-| `test-package.mjs` | 发布面：`files` 白名单覆盖全部构建产物与源码、`main`/`exports`/`dsh.bundle.patch` 指向的文件确实会被别人拿到、`cordis.patch.yml` 只挂载本包一次、版本在 `package.json` 与 `CHANGELOG.md` 里一致、`repository`/`homepage`/`bugs` 是可点击的真实地址、中英文两份 README 互链、CI 覆盖构建检查与整套测试、已发布的文本文件里既没有本机绝对路径也没有待替换的仓库占位符 |
+| `test-package.mjs` | 发布面：`files` 白名单覆盖全部构建产物与源码、`main`/`exports`/`dsh.bundle.patch` 指向的文件确实会被别人拿到、`cordis.patch.yml` 只挂载本包一次、版本在 `package.json` 与 `CHANGELOG.md` 里一致、`repository`/`homepage`/`bugs` 是可点击的真实地址、中英文两份 README 互链、CI 覆盖构建检查与整套测试、宿主半与浏览器半对面板前缀的说法一致（浏览器半打进独立 bundle，没法 import 宿主半的常量，只能靠测试钉住）、已发布的文本文件里既没有本机绝对路径也没有待替换的仓库占位符 |
 
 真实 Cordis 兼容测试（需要 DSH 依赖，不在 `npm test` 内）：
 
@@ -237,9 +237,9 @@ node test-host-inject.mjs '<DSH 安装目录>/resources/app/package.json'
 
 ## 本轮验证
 
-`npm test`（build 一致性 + 上表全部脚本）通过：`test-image-api.mjs` 23 项、`test-studio-model.mjs` 24 项、`test-client.mjs` 46 项、`test-host.mjs` 44 项、`test-auth.mjs` 8 项、`test-tool.mjs` 23 项、`test-comfy.mjs` 25 项、`test-package.mjs` 18 项，另有旧对话半的 `test-bridge.mjs` 14 项与 `test-bridge-route.mjs` 13 项（合计 238 项）。
+`npm test`（build 一致性 + 上表全部脚本）通过：`test-image-api.mjs` 23 项、`test-studio-model.mjs` 24 项、`test-client.mjs` 46 项、`test-host.mjs` 44 项、`test-auth.mjs` 8 项、`test-tool.mjs` 23 项、`test-comfy.mjs` 25 项、`test-package.mjs` 19 项，另有旧对话半的 `test-bridge.mjs` 14 项与 `test-bridge-route.mjs` 13 项（合计 239 项）。
 
-发布形态也验过一次：`npm pack` 出的 `dsh-image-studio-0.11.9.tgz` 内恰好 36 个文件（与 `files` 展开一致，没有多也没有少），把它解到空目录后**整套 `npm test` 与真实 cordis 注入测试（`test-host-inject.mjs`，4 项）都能直接跑过**——即别人拿到的 tarball 自带源码、构建脚本与全部测试，不依赖本仓库里的任何其它文件。宿主半在真实 DSH 上的启动检查仅覆盖路由挂载，仍需重启后人工看一眼面板。GitHub Actions 上跑的就是同一条链：`node build.mjs --check` → `npm test` → 打包、解包后再 `npm test`。
+发布形态也验过一次：`npm pack` 出的 `dsh-image-studio-0.11.10.tgz` 内恰好 36 个文件（与 `files` 展开一致，没有多也没有少），把它解到空目录后**整套 `npm test` 与真实 cordis 注入测试（`test-host-inject.mjs`，4 项）都能直接跑过**——即别人拿到的 tarball 自带源码、构建脚本与全部测试，不依赖本仓库里的任何其它文件。宿主半在真实 DSH 上的启动检查仅覆盖路由挂载，仍需重启后人工看一眼面板。GitHub Actions 上跑的就是同一条链：`node build.mjs --check` → `npm test` → 打包、解包后再 `npm test`。
 
 已经真机验收的部分：**本机 ComfyUI 端到端**。`/comfy/workflows` 从真实的 ComfyUI 读到 31 个可运行工作流（`metadata.json`、`.before-*` 备份与「运行记录」这类笔记都被滤掉），`/comfy/generate` 用其中一张 46 节点的多段式工作流跑出 1 张 3.16 MB 的 PNG，耗时约 40 秒；同一个工作流经对话工具 `comfyui_generate` 再跑一次，图片以内容块回到了对话里。非法地址（`ftp://…`）按 400 拒绝、空地址回落配置值，也都验过。
 

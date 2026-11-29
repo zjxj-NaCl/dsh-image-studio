@@ -78,8 +78,8 @@ console.log("conversation route");
 await ok("GET /state creates exactly one agent and never archives it", async () => {
 	const { ctx, captured } = makeHost();
 	const conversation = createAgentConversation(ctx, { cwd: "C:\\work", readBody: async () => undefined });
-	const first = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
-	const second = await call(conversation, { url: "/dsh-image-studio/conversation/state?since=0" });
+	const first = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
+	const second = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state?since=0" });
 	assert.equal(first.status, 200);
 	assert.equal(second.status, 200);
 	assert.equal(captured.created, 1, "agent must be created once");
@@ -99,7 +99,7 @@ await ok("GET /state creates exactly one agent and never archives it", async () 
 await ok("runtime-context snapshots never reach the browser feed", async () => {
 	const { ctx, listeners } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "hi" }) });
-	await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	const ownSession = { id: conversation.sessionId };
 	// What the host emits before each turn: a snapshot user message produced by
 	// the dsh-agent-loop runtime-context projection (source kind "runtime-context").
@@ -122,7 +122,7 @@ await ok("runtime-context snapshots never reach the browser feed", async () => {
 			data: { role: "user", content: [{ type: "text", text: "你好" }], source: { kind: "user" } },
 		}),
 	);
-	const state = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const state = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	const users = state.body.events.filter((event) => event.kind === "user").map((event) => event.text);
 	assert.deepEqual(users, ["hi", "你好"], "only the echoed prompt and the real user text survive");
 	// Also filter the cleared snapshot even when the source tag is missing
@@ -134,7 +134,7 @@ await ok("runtime-context snapshots never reach the browser feed", async () => {
 			data: { role: "user", content: [{ type: "text", text: "Current runtime context: none. Earlier runtime-context snapshots no longer apply." }] },
 		}),
 	);
-	const again = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const again = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	const users2 = again.body.events.filter((event) => event.kind === "user").map((event) => event.text);
 	assert.equal(users2.length, 2, "source-less cleared snapshots are filtered by prefix");
 	conversation.dispose();
@@ -144,7 +144,7 @@ await ok("a default model from the host is passed through to the agent", async (
 	const { ctx, captured } = makeHost();
 	ctx.agentDefaultModel = { currentSelection: () => ({ provider: "deepseek-account", model: "deepseek-flash" }) };
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "hi" }) });
-	await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	assert.equal(captured.creates[0].agentOptions.provider, "deepseek-account");
 	assert.equal(captured.creates[0].agentOptions.model, "deepseek-flash");
 	conversation.dispose();
@@ -154,7 +154,7 @@ await ok("a throwing default-model lookup still creates the agent", async () => 
 	const { ctx, captured } = makeHost();
 	ctx.agentDefaultModel = { currentSelection: () => { throw new Error("not configured"); } };
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "hi" }) });
-	const out = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const out = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	assert.equal(out.status, 200);
 	assert.equal(out.body.unavailable, undefined);
 	assert.equal(captured.creates[0].agentOptions.provider, undefined);
@@ -164,13 +164,13 @@ await ok("a throwing default-model lookup still creates the agent", async () => 
 await ok("POST /send queues one followup turn with a user source", async () => {
 	const { ctx, captured } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "画一个雨夜车站" }) });
-	const sent = await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	const sent = await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	assert.equal(sent.status, 200);
 	assert.equal(captured.followups.length, 1);
 	assert.deepEqual(captured.followups[0].content, [{ type: "text", text: "画一个雨夜车站" }]);
 	assert.deepEqual(captured.followups[0].source, { kind: "user" });
 	// the panel echoes what the user typed so the transcript is complete
-	const state = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const state = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	assert.deepEqual(
 		state.body.events.filter((event) => event.kind === "user").map((event) => event.text),
 		["画一个雨夜车站"],
@@ -181,7 +181,7 @@ await ok("POST /send queues one followup turn with a user source", async () => {
 await ok("streamed frames reach the browser feed through ?since=<seq>", async () => {
 	const { ctx, listeners, captured } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "hi" }) });
-	await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	assert.ok(listeners["agent/assistant-stream"].length > 0, "stream listener must be attached");
 	// The real host wraps every agent/* payload with { agent } (agentEvents
 	// fused dispatcher) and passes { global: true } listeners a scoped session
@@ -194,7 +194,7 @@ await ok("streamed frames reach the browser feed through ?since=<seq>", async ()
 	listeners["agent/assistant-stream"].forEach((fn) =>
 		fn({ frame: { type: "chunk", chunk: { type: "text-delta", text: ", solo" } }, agent: ownAgent }),
 	);
-	const first = await call(conversation, { url: "/dsh-image-studio/conversation/state?since=0" });
+	const first = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state?since=0" });
 	assert.equal(first.body.status, "running");
 	const cursor = first.body.events[0].seq;
 	listeners["session/event"].forEach((fn) =>
@@ -207,7 +207,7 @@ await ok("streamed frames reach the browser feed through ?since=<seq>", async ()
 			},
 		),
 	);
-	const second = await call(conversation, { url: "/dsh-image-studio/conversation/state?since=" + cursor });
+	const second = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state?since=" + cursor });
 	assert.ok(second.body.events.length >= 1, "increment must not be the whole feed");
 	const assistant = first.body.events.filter((event) => event.kind === "assistant");
 	assert.equal(assistant.length, 1);
@@ -219,7 +219,7 @@ await ok("streamed frames reach the browser feed through ?since=<seq>", async ()
 await ok("action=cancel cancels the agent instead of queueing a turn", async () => {
 	const { ctx, captured } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ action: "cancel" }) });
-	const out = await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	const out = await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	assert.equal(out.status, 200);
 	assert.equal(out.body.cancelled, true);
 	assert.equal(captured.cancels, 1);
@@ -230,7 +230,7 @@ await ok("action=cancel cancels the agent instead of queueing a turn", async () 
 await ok("empty text is rejected with 400", async () => {
 	const { ctx } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "   " }) });
-	const out = await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	const out = await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	assert.equal(out.status, 400);
 	assert.match(out.body.error, /text 不能为空/);
 	conversation.dispose();
@@ -239,10 +239,10 @@ await ok("empty text is rejected with 400", async () => {
 await ok("a host without agents degrades to 503 with a readable message", async () => {
 	const { ctx } = makeHost({ noAgents: true });
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "hi" }) });
-	const out = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const out = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	assert.equal(out.status, 503);
 	assert.equal(out.body.unavailable.includes("agents"), true);
-	const sent = await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	const sent = await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	assert.equal(sent.status, 503);
 	assert.match(sent.body.error, /agents/);
 	conversation.dispose();
@@ -251,10 +251,10 @@ await ok("a host without agents degrades to 503 with a readable message", async 
 await ok("agent creation failure surfaces as unavailable instead of throwing", async () => {
 	const { ctx } = makeHost({ createFails: "no model configured" });
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "hi" }) });
-	const out = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const out = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	assert.equal(out.status, 200);
 	assert.equal(out.body.unavailable, "no model configured");
-	const sent = await call(conversation, { method: "POST", url: "/dsh-image-studio/conversation/send" });
+	const sent = await call(conversation, { method: "POST", url: "/plugins/dsh-image-studio/conversation/send" });
 	assert.equal(sent.status, 400);
 	assert.equal(sent.body.error, "no model configured");
 	conversation.dispose();
@@ -263,7 +263,7 @@ await ok("agent creation failure surfaces as unavailable instead of throwing", a
 await ok("unknown conversation route answers 404", async () => {
 	const { ctx } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({}) });
-	const out = await call(conversation, { url: "/dsh-image-studio/conversation/nope" });
+	const out = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/nope" });
 	assert.equal(out.status, 404);
 	conversation.dispose();
 });
@@ -271,7 +271,7 @@ await ok("unknown conversation route answers 404", async () => {
 await ok("a bad since value is rejected", async () => {
 	const { ctx } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({}) });
-	const out = await call(conversation, { url: "/dsh-image-studio/conversation/state?since=abc" });
+	const out = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state?since=abc" });
 	assert.equal(out.status, 400);
 	assert.match(out.body.error, /since/);
 	conversation.dispose();
@@ -280,11 +280,11 @@ await ok("a bad since value is rejected", async () => {
 await ok("dispose disposes the agent handle and stops serving", async () => {
 	const { ctx, captured } = makeHost();
 	const conversation = createAgentConversation(ctx, { readBody: async () => ({ text: "x" }) });
-	await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	conversation.dispose();
 	await new Promise((resolve) => setTimeout(resolve, 10));
 	assert.equal(captured.disposed, 1);
-	const after = await call(conversation, { url: "/dsh-image-studio/conversation/state" });
+	const after = await call(conversation, { url: "/plugins/dsh-image-studio/conversation/state" });
 	assert.equal(after.body.unavailable.includes("已卸载"), true);
 });
 

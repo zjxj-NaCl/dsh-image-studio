@@ -49,9 +49,17 @@ export const DEFAULT_COMFY_BASE_URL = 'http://127.0.0.1:8188'
 
 const DEFAULT_AGENT_BASE_URL = 'http://127.0.0.1:8080'
 
-/** Same-origin route the browser calls for gallery data and generation. */
-export const PANEL_ROUTE = '/image-studio'
-export const CONVERSATION_ROUTE = '/dsh-image-studio/conversation'
+/**
+ * Same-origin route the browser calls for gallery data and generation.
+ *
+ * It lives under the ecosystem's `/plugins/` namespace, the place a DSH host
+ * already reserves for plugin bundles: `dsh-client-modules` owns the exact
+ * `/plugins` prefix for module bundles, so a longer prefix such as this one
+ * coexists with it instead of colliding, and desktop shells treat every
+ * `/plugins/*` response as uncacheable plugin output.
+ */
+export const PANEL_ROUTE = '/plugins/dsh-image-studio'
+export const CONVERSATION_ROUTE = '/plugins/dsh-image-studio/conversation'
 
 export const inject = ['webServer', 'credentials']
 

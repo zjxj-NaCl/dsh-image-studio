@@ -18,7 +18,7 @@ import * as Model from './studio-model.js'
 import { CONFIG_STYLES, LLMConfigPanel, ModelConfigPanel, StudioAssistant, chooseWorkflow, refreshConfig, refreshWorkflows } from './model-config.js'
 
 /** Same-origin prefix owned by this bundle's host half. */
-const PANEL = '/image-studio'
+const PANEL = '/plugins/dsh-image-studio'
 
 const STYLES = `
 .cis-root{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);}

@@ -32,4 +32,4 @@ labels: bug
 - [ ] 看过 [INSTALL.md](../../INSTALL.md) 的排错表
 - [ ] 确认「模型配置」里填了服务地址与模型名，并且密钥已保存（提示里会点名缺哪个引用名）
 
-> 不要贴完整密钥、token 或你的私有服务地址。`/image-studio/config` 的响应里不含密钥值，可以整段贴。
+> 不要贴完整密钥、token 或你的私有服务地址。`/plugins/dsh-image-studio/config` 的响应里不含密钥值，可以整段贴。

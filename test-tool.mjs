@@ -43,7 +43,7 @@ function result(files) {
     files,
     images: files.length === 0
       ? []
-      : [{ name: FILE.name, mediaType: 'image/png', bytes: 4, url: '/image-studio/image?name=img-20261015-101500-aabbcc.png' }],
+      : [{ name: FILE.name, mediaType: 'image/png', bytes: 4, url: '/plugins/dsh-image-studio/image?name=img-20261015-101500-aabbcc.png' }],
   }
 }
 
@@ -158,7 +158,7 @@ test('a run that produced nothing is reported honestly', async () => {
 test('the gallery summary never carries image bytes', async () => {
   const tool = makeComfyTool({ run: async () => result([FILE]), admit: async () => REF })
   const value = await tool.execute({ prompt: 'a duck' })
-  assert.deepEqual(value.gallery, [{ name: FILE.name, mediaType: 'image/png', bytes: 4, url: '/image-studio/image?name=img-20261015-101500-aabbcc.png' }])
+  assert.deepEqual(value.gallery, [{ name: FILE.name, mediaType: 'image/png', bytes: 4, url: '/plugins/dsh-image-studio/image?name=img-20261015-101500-aabbcc.png' }])
   assert.equal(JSON.stringify(value).includes('"data"'), false, 'bytes must stay out of anything the model reads')
 })
 
